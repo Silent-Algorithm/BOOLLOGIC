@@ -1,0 +1,28 @@
+# Build outputs & compiled binaries
+build/
+*.o
+*.out
+t5c
+test_frontend
+test_semantics
+test_ir_jumps
+test_backend
+
+# Generated Flex & Bison files (if generated during build)
+lex.yy.c
+lex.yy.cc
+parser.tab.c
+parser.tab.cc
+parser.tab.h
+parser.tab.hh
+parser.output
+location.hh
+position.hh
+stack.hh
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
