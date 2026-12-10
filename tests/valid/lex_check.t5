@@ -1,0 +1,9 @@
+bool ok;
+int x;
+int y;
+x = 10;
+y = 20;
+// Check boolean and comparison operators
+if ((x < y and y <= 20) implies not ok) {
+    ok = true;
+}
