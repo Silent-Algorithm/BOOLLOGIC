@@ -1,51 +1,70 @@
 /*
- * Standalone test harness for Pair B's symbol table (symtab.cpp).
- * Tests valid declarations, lookups, duplicate variable errors, and reset behavior.
+ * Standalone test harness for Pair B (symtab.cpp + typecheck.cpp).
+ * Builds sample Node trees directly with make_node() to test valid programs
+ * and semantic error detection without waiting on later compiler stages.
  */
 #include <cassert>
 #include <iostream>
-#include <string>
 #include "../common.hpp"
 
-static const char* type_to_string(ValueType t) {
-    switch (t) {
-        case TYPE_INT: return "int";
-        case TYPE_BOOL: return "bool";
-        default: return "error";
-    }
-}
-
 int main() {
+    /* Case 1: Valid program:
+     *   int a;
+     *   bool flag;
+     *   a = 5;
+     *   flag = a < 10 and not false;
+     */
     sym_clear();
     reset_error_state();
 
-    /* 1. Declare two valid variables */
-    bool ok1 = sym_insert("count", TYPE_INT, 1);
-    bool ok2 = sym_insert("ready", TYPE_BOOL, 2);
-    assert(ok1 && ok2);
+    Node* decl_a = make_node("decl_int", "int", 1, { make_node("id", "a", 1, {}) });
+    Node* decl_flag = make_node("decl_bool", "bool", 2, { make_node("id", "flag", 2, {}) });
+    Node* assign_a = make_node("assign", "=", 3, {
+        make_node("id", "a", 3, {}),
+        make_node("int_lit", "5", 3, {})
+    });
+
+    Node* lt_expr = make_node("lt", "<", 4, {
+        make_node("id", "a", 4, {}),
+        make_node("int_lit", "10", 4, {})
+    });
+    Node* not_expr = make_node("not", "not", 4, {
+        make_node("bool_lit", "false", 4, {})
+    });
+    Node* and_expr = make_node("and", "and", 4, { lt_expr, not_expr });
+    Node* assign_flag = make_node("assign", "=", 4, {
+        make_node("id", "flag", 4, {}),
+        and_expr
+    });
+
+    Node* items = make_node("item_list", "", 1, { decl_a, decl_flag, assign_a, assign_flag });
+    Node* valid_prog = make_node("program", "", 1, { items });
+
+    check_program_types(valid_prog);
     assert(!has_compile_errors());
+    assert(and_expr->type == TYPE_BOOL);
+    std::cout << "Valid tree passed semantic checks cleanly.\n";
 
-    /* 2. Look up both variables and verify their stored types */
-    ValueType found_type = TYPE_ERROR;
-    assert(sym_find("count", found_type) && found_type == TYPE_INT);
-    std::cout << "Found 'count' with type: " << type_to_string(found_type) << "\n";
-
-    assert(sym_find("ready", found_type) && found_type == TYPE_BOOL);
-    std::cout << "Found 'ready' with type: " << type_to_string(found_type) << "\n";
-
-    /* 3. Look up a variable that was never declared */
-    assert(!sym_find("missing_var", found_type));
-    std::cout << "Correctly reported 'missing_var' as not found.\n";
-
-    /* 4. Trigger a duplicate declaration error on line 5 */
-    bool dup_ok = sym_insert("count", TYPE_BOOL, 5);
-    assert(!dup_ok);
-    assert(has_compile_errors());
-
-    /* 5. Clear table and verify it starts clean */
+    /* Case 2: Invalid program: undeclared variable 'z' and assigning bool to int 'a' */
     sym_clear();
-    assert(!sym_find("count", found_type));
-    std::cout << "All symbol table tests passed!\n";
+    reset_error_state();
+
+    Node* bad_decl_a = make_node("decl_int", "int", 1, { make_node("id", "a", 1, {}) });
+    Node* bad_assign_int_bool = make_node("assign", "=", 2, {
+        make_node("id", "a", 2, {}),
+        make_node("bool_lit", "true", 2, {})
+    });
+    Node* bad_use_z = make_node("assign", "=", 3, {
+        make_node("id", "z", 3, {}),
+        make_node("int_lit", "1", 3, {})
+    });
+
+    Node* bad_items = make_node("item_list", "", 1, { bad_decl_a, bad_assign_int_bool, bad_use_z });
+    Node* bad_prog = make_node("program", "", 1, { bad_items });
+
+    check_program_types(bad_prog);
+    assert(has_compile_errors());
+    std::cout << "Invalid tree caught semantic errors as expected.\n";
 
     return 0;
 }
